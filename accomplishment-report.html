@@ -207,9 +207,7 @@ button.danger{background:linear-gradient(#e0665c,#c0392b);color:#fff;font-weight
         <button id="clear" type="button">Clear all</button>
         <input type="file" id="file" accept=".xlsx" hidden>
       </div>
-      <div class="btns" style="margin-top:8px"><button id="gup" type="button">Upload to GDrive</button></div>
-      <div class="hint" id="gst" style="font-weight:bold"></div>
-      <label for="gdir">Google Drive folder link (optional, blank = My Drive)</label><input id="gdir" autocomplete="off" placeholder="Paste the Drive folder link">
+      
       <p class="hint" id="msg">Press + MSME under a designer, type the name, then Edit to add the Before, After and Logo images. Load reads back a file saved by this app or your existing accomplishment Excel.</p>
     </form>
   </section>
@@ -227,7 +225,6 @@ button.danger{background:linear-gradient(#e0665c,#c0392b);color:#fff;font-weight
   </section>
 </div>
 <script>
-const GDIR="https://drive.google.com/drive/u/2/folders/15aKllxm3S0oUO7ENBIOjeRH-W76Y7TVL";
 const $=id=>document.getElementById(id);
 const el=(t,txt,cls)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
 const ask=(msg,yes)=>new Promise(res=>{const ov=el("div",null,"ov"),bx=el("div",null,"ovb"),bt=el("div",null,"btns"),no=el("button","Cancel"),ok=el("button",yes||"Clear","danger");no.type=ok.type="button";const done=v=>{document.removeEventListener("keydown",kd);ov.remove();res(v)},kd=e=>{if(e.key==="Escape")done(false)};no.onclick=()=>done(false);ok.onclick=()=>done(true);ov.onclick=e=>{if(e.target===ov)done(false)};document.addEventListener("keydown",kd);bt.append(no,ok);bx.append(el("p",msg),bt);ov.append(bx);document.body.append(ov);no.focus()});
@@ -478,7 +475,7 @@ function renderOut(){
 function refreshAll(){csig="";
   ["prog","region","by","pos","date"].forEach(k=>$(k).value=k==="region"?(S[k]||"").toUpperCase():(S[k]||""));$("sigOn").checked=!!S.sigOn;$("sigSz").value=S.sigSz||100;
   const sb=$("sigBox");sb.textContent="";sb.append(imgBox("Signature",S,"sig",false));
-  $("paper").style.zoom=$("zoom").value;$("sortby").value=S.sort||"no";$("dtext").checked=!!S.dtext;if(S.gdir===undefined)S.gdir=GDIR;$("gdir").value=S.gdir;buildList();buildPanel();renderOut();
+  $("paper").style.zoom=$("zoom").value;$("sortby").value=S.sort||"no";$("dtext").checked=!!S.dtext;buildList();buildPanel();renderOut();
 }
 $("rep").addEventListener("input",()=>{const rg=$("region");if(rg.value!==rg.value.toUpperCase()){const p=rg.selectionStart;rg.value=rg.value.toUpperCase();try{rg.setSelectionRange(p,p)}catch(e){}}["prog","region","by","pos","date"].forEach(k=>S[k]=$(k).value);S.sigOn=$("sigOn").checked;S.sigSz=+$("sigSz").value||100});
 $("rep").addEventListener("change",e=>{const id=e.target.id;if(["prog","region","by","pos"].includes(id)){e.target.value=id==="region"?e.target.value.toUpperCase():tc(e.target.value);S[id]=e.target.value;renderOut();persist()}});
@@ -535,35 +532,6 @@ $("saveL").onclick=async()=>{
 
 /* upload the Excel file to Google Drive through the viewer's connector */
 const b64=buf=>{const u=new Uint8Array(buf);let t="";for(let i=0;i<u.length;i+=32768)t+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(t)};
-$("gdir").addEventListener("input",()=>{S.gdir=$("gdir").value;persist()});
-$("gup").onclick=async()=>{
-  const m=$("gst");m.textContent="Connecting to Google Drive…";m.scrollIntoView({block:"nearest"});let mcp=null;
-  if(!allRows().length){m.textContent="Nothing to upload yet. Add an MSME, or press Load Excel file to bring in your sheet.";return}
-  if(typeof claude==="undefined"){m.textContent="This copy of the page is not running inside Claude, so it cannot reach Google Drive. Open the published link in Claude instead, or use Save as Excel.";return}
-  try{mcp=await Promise.race([claude.use("mcp"),new Promise(r=>setTimeout(()=>r(null),15000))])}catch(e){}
-  if(!mcp){m.textContent="Google Drive is not available in this view. Reload the page in Claude and try again, or use Save as Excel and add the file to Drive.";return}
-  m.textContent="Building the Excel file…";
-  const x=await makeXlsx();if(!x){m.textContent=$("msg").textContent;return}
-  const g=(S.gdir||"").trim(),mid=(/\/folders\/([\w-]+)/.exec(g)||/[?&]id=([\w-]+)/.exec(g)||/^([\w-]{10,})$/.exec(g)||[])[1];
-  let fa=false;try{fa=!!(await mcp.listTools()).fileArgs}catch(e){}
-  if(!fa&&x.buf.byteLength>700000){m.textContent="This file is too large to upload from here. Use Save as Excel, then add it to Drive.";return}
-  const input={title:x.fn,contentMimeType:x.mime,disableConversionToGoogleType:true,base64Content:fa?{$file:{data:x.buf,name:x.fn,type:x.mime}}:b64(x.buf)};
-  if(mid)input.parentId=mid;
-  m.textContent="Uploading to Google Drive…";$("gup").disabled=true;
-  try{
-    const r=await mcp.callTool("Google Drive","create_file",input,{cache:false}),pl=r&&r.payload,u=pl&&typeof pl==="object"&&(pl.webViewLink||pl.url||pl.viewUrl);
-    m.textContent="Uploaded to Google Drive"+(mid?" (your folder)":" (My Drive)")+": "+x.fn+". ";
-    if(typeof u==="string"&&u.startsWith("https://")){const l=el("a","Open in Drive");l.href=u;l.target="_blank";l.rel="noopener";l.style.color="var(--accent)";m.append(l)}
-  }catch(err){
-    const c=err&&err.code;
-    m.textContent=c==="server_not_connected"||c==="needs_reauth"?"Google Drive is not connected. Connect it in claude.ai Settings → Connectors, then try again.":
-      c==="approval_required"||c==="not_in_manifest"||c==="consent_required"||c==="not_granted"?"Google Drive access was not allowed for this page. Press Upload again and allow it.":
-      c==="tool_error"?"Google Drive refused the upload"+(err.message?": "+String(err.message).slice(0,160):"."):
-      c==="server_unavailable"||c==="upstream_error"?"Google Drive did not confirm the upload. Check your Drive before trying again so you do not create a duplicate.":
-      "Could not upload to Google Drive"+(err&&err.message?": "+String(err.message).slice(0,160):".");
-  }
-  $("gup").disabled=false;
-};
 
 /* load an Excel file (saved by this app, or your own accomplishment sheet) */
 async function loadX(buf){
@@ -600,14 +568,14 @@ async function loadX(buf){
     }
   }
   if(!N.sel.length)throw new Error("none");
-  N.sigOn=!!N.sig;if(!N.sig)N.sig=SIG;N.cur=N.sel[0];N.sort=S.sort||"no";N.dtext=!!(tx||S.dtext);N.gdir=S.gdir===undefined?GDIR:S.gdir;S=N;refreshAll();persist();
+  N.sigOn=!!N.sig;if(!N.sig)N.sig=SIG;N.cur=N.sel[0];N.sort=S.sort||"no";N.dtext=!!(tx||S.dtext);S=N;S.sort="area";allRows().forEach((r,i)=>{r.o.no=i+1;r.o.seq=i+1});refreshAll();persist();
   return cnt;
 }
 $("loadL").onclick=()=>$("file").click();
 $("file").onchange=e=>{
   const f=e.target.files[0];if(!f)return;$("msg").textContent="Reading file… large files can take a minute.";
   const rd=new FileReader();
-  rd.onload=async()=>{try{const n=await loadX(rd.result);$("msg").textContent=n+" MSME row(s) loaded. Keep adding, then save again."}catch(err){$("msg").textContent="Could not read that file. Use an .xlsx with a header row starting with No. and MSME."}e.target.value=""};
+  rd.onload=async()=>{try{const n=await loadX(rd.result);$("msg").textContent=n+" MSME row(s) loaded, sorted by Area and numbered 1 to "+n+". Keep adding, then save again."}catch(err){$("msg").textContent="Could not read that file. Use an .xlsx with a header row starting with No. and MSME."}e.target.value=""};
   rd.readAsArrayBuffer(f);
 };
 
