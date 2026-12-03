@@ -177,6 +177,7 @@ button.danger{background:linear-gradient(#e0665c,#c0392b);color:#fff;font-weight
 .noin::-webkit-outer-spin-button,.noin::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .noin.cust{color:var(--ink)}
 .noin.dup{outline:2px solid #d33;outline-offset:-1px}
+#fbcfg{width:calc(100% - 10px);margin:5px;font:12px/1.4 ui-monospace,Consolas,monospace;color:var(--ink);background:linear-gradient(var(--f2),var(--f1));border:0;border-radius:18px;padding:10px 14px;box-shadow:0 0 0 3px var(--ring),0 1px 0 4px var(--hi),inset 0 3px 5px rgba(0,0,0,.18);resize:vertical}
 </style>
 </head>
 <body>
@@ -200,6 +201,12 @@ button.danger{background:linear-gradient(#e0665c,#c0392b);color:#fff;font-weight
       <details id="dd" style="margin-top:4px"><summary id="dsum"></summary><div class="ddm" id="dlist"></div></details>
       <div class="add"><input id="newd" placeholder="New designer name" autocomplete="off"><button id="addd" type="button">Add</button></div>
       <details id="colors"><summary>Colors (Area &amp; Designer)</summary><label class="chk"><input type="checkbox" id="dtext">Color the designer name text instead of its background</label><div class="ddm" id="clist"></div></details>
+      <details id="cloud"><summary id="csum">Shared database · off</summary>
+        <label for="wsid">Workspace code (same for every designer)</label><input id="wsid" autocomplete="off" placeholder="e.g. NCR-OTOP-2026">
+        <label for="fbcfg">Firebase config (paste once)</label><textarea id="fbcfg" rows="5" spellcheck="false" placeholder="Paste the firebaseConfig from Firebase project settings"></textarea>
+        <div class="btns"><button id="fbOn" type="button" class="primary">Connect</button><button id="fbLink" type="button">Copy designer link</button><button id="fbOff" type="button">Disconnect</button></div>
+        <p class="hint" id="fbst">Not connected. Entries are saved on this device only.</p>
+      </details>
       <div id="dpanel"></div>
       <div class="btns">
         <button class="primary" id="saveL" type="button">Save as Excel</button>
@@ -285,7 +292,7 @@ const allRows=()=>{const out=[];S.sel.forEach(n=>S.sh[n].rows.forEach(o=>{if(has
 
 /* persistence (IndexedDB holds the images too) */
 const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open("acc_report",1);r.onupgradeneeded=()=>r.result.createObjectStore("s");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
-let pt;const persist=()=>{clearTimeout(pt);pt=setTimeout(async()=>{try{const db=await idb();db.transaction("s","readwrite").objectStore("s").put(S,"state")}catch(e){}},400)};
+let pt;const persist=()=>{clearTimeout(pt);pt=setTimeout(async()=>{try{const db=await idb();db.transaction("s","readwrite").objectStore("s").put(S,"state")}catch(e){}syncOut()},400)};
 const restore=async()=>{try{const db=await idb();return await new Promise(r=>{const q=db.transaction("s").objectStore("s").get("state");q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}};
 
 /* images */
@@ -489,7 +496,7 @@ $("addd").onclick=()=>{
   if(!S.names.includes(n)){S.names.push(n);S.sh[n]=mk(0,0)}
   if(!S.sel.includes(n))S.sel.push(n);S.cur=n;$("newd").value="";refreshAll();persist();
 };
-$("clear").onclick=async()=>{if(!await ask("Clear everything on this page? This removes all MSMEs, images and report details.","Clear all"))return;S=fresh();refreshAll();persist();$("msg").textContent="Cleared."};
+$("clear").onclick=async()=>{if(!await ask("Clear everything on this page? This removes all MSMEs, images and report details."+(FB.on?" Because the shared database is on, this also deletes everyone's entries.":""),"Clear all"))return;S=fresh();refreshAll();persist();$("msg").textContent="Cleared."};
 
 /* save as Excel: one sheet per designer */
 async function makeXlsx(){
@@ -533,6 +540,107 @@ $("saveL").onclick=async()=>{
 /* upload the Excel file to Google Drive through the viewer's connector */
 const b64=buf=>{const u=new Uint8Array(buf);let t="";for(let i=0;i<u.length;i+=32768)t+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(t)};
 
+/* ===== shared database (Firebase Firestore): designers see each other's entries ===== */
+const DEV=Math.random().toString(36).slice(2,10),IK=["b","af","lg"];
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const h53=s=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^a>>>16,2246822507)^Math.imul(b^b>>>13,3266489909);b=Math.imul(b^b>>>16,2246822507)^Math.imul(a^a>>>13,3266489909);return(4294967296*(2097151&b)+(a>>>0)).toString(36)+s.length.toString(36)};
+const imId=i=>i.id||(i.id=h53(i.d));
+const FB={on:false,first:true,r:0,m:0,sig:{},msig:"",up:new Set(),ic:{},pend:false,q:Promise.resolve(),base:null,u1:null,u2:null};
+const fbSay=m=>{$("fbst").textContent=m;$("csum").textContent="Shared database · "+(FB.on?"on":"off")};
+const fbErr=e=>fbSay(e&&e.code==="permission-denied"?"Firestore is blocking access. In Firebase open Firestore Database → Rules, allow read and write, publish, then reload this page.":"Sync problem: "+((e&&e.message)||e));
+const core=o=>{const c={};Object.keys(o).sort().forEach(k=>{if(!IK.includes(k)&&k!=="id"&&k!=="sy"&&o[k]!==undefined)c[k]=o[k]});return c};
+const rowSig=(o,dn)=>JSON.stringify([dn,core(o),IK.map(k=>o[k].map(imId))]);
+const metaObj=()=>({names:S.names,sel:S.sel,prog:S.prog,region:S.region,by:S.by,pos:S.pos,date:S.date,sigOn:!!S.sigOn,sigSz:S.sigSz||100,sig:"",ac:S.ac||{},dc:S.dc||{},dtext:!!S.dtext,dev:DEV,upd:Date.now()});
+const metaFull=()=>{const m=metaObj();if(S.sig&&S.sig.d!==SIG.d)m.sig=imId(S.sig);return m};
+const metaJ=m=>JSON.stringify({...m,dev:0,upd:0});
+function loadScript(u){return new Promise((res,rej)=>{const s=document.createElement("script");s.src=u;s.onload=res;s.onerror=()=>rej(new Error("Could not load Firebase. Check your internet connection."));document.head.append(s)})}
+function parseCfg(txt){let o=null;try{o=JSON.parse(txt)}catch(e){}if(!o){o={};String(txt).replace(/(\w+)\s*:\s*["']([^"']*)["']/g,(m,k,v)=>{o[k]=v})}return o&&o.projectId&&o.apiKey?o:null}
+async function shrink(im){for(let n=0;n<4&&im.d.length>850000;n++){const i=await new Promise(r=>{const e=new Image();e.onload=()=>r(e);e.onerror=()=>r(null);e.src=im.d});if(!i)return;const c=document.createElement("canvas");c.width=Math.round(im.w*.75);c.height=Math.round(im.h*.75);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);im.d=c.toDataURL("image/jpeg",.78);im.w=c.width;im.h=c.height;im.id=null}}
+async function getImg(r){const id=r.id;if(FB.ic[id])return FB.ic[id];const d=await FB.base.collection("imgs").doc(id).get();if(!d.exists)return null;FB.up.add(id);return FB.ic[id]={...d.data(),id}}
+const enq=f=>{FB.q=FB.q.then(f).catch(fbErr)};
+function syncOut(){if(!FB.on||FB.pend)return;FB.pend=true;enq(async()=>{FB.pend=false;await doOut()})}
+function ready(){if(FB.r&&FB.m&&FB.first){FB.first=false;persist()}}
+async function doOut(){
+  if(!FB.on||FB.first)return;
+  const seen=new Set(),rc=FB.base.collection("rows"),ic=FB.base.collection("imgs");
+  const up=async im=>{await shrink(im);const id=imId(im);if(!FB.up.has(id)){await ic.doc(id).set({d:im.d,w:im.w,h:im.h});FB.up.add(id)}return id};
+  for(const dn of S.names)for(const o of S.sh[dn].rows){
+    if(!hasData(o))continue;
+    if(!o.id)o.id=uid();seen.add(o.id);
+    for(const k of IK)for(const im of o[k])await shrink(im);
+    if(FB.sig[o.id]===rowSig(o,dn))continue;
+    const refs={};for(const k of IK)refs[k]=await Promise.all(o[k].map(async im=>({id:await up(im)})));
+    await rc.doc(o.id).set({dn,o:core(o),...refs,upd:Date.now()});
+    o.sy=1;FB.sig[o.id]=rowSig(o,dn);
+  }
+  for(const id of Object.keys(FB.sig))if(!seen.has(id)){await rc.doc(id).delete();delete FB.sig[id]}
+  const m=metaFull();if(m.sig)await up(S.sig);
+  const j=metaJ(m);if(j!==FB.msig){await FB.base.collection("meta").doc("main").set(m);FB.msig=j}
+  fbSay("Connected · saved "+new Date().toLocaleTimeString());
+}
+async function doRows(sn){
+  for(const c of sn.docChanges()){
+    if(c.doc.metadata.hasPendingWrites)continue;
+    const id=c.doc.id,f=c.doc.data();let cur=null,from=null;
+    for(const n of S.names){const i=S.sh[n].rows.findIndex(x=>x.id===id);if(i>=0){cur=S.sh[n].rows[i];from=n;break}}
+    if(c.type==="removed"){if(cur)S.sh[from].rows.splice(S.sh[from].rows.indexOf(cur),1);delete FB.sig[id];continue}
+    if(!FB.first&&cur&&rowSig(cur,from)!==FB.sig[id])continue;
+    const dn=f.dn||"DOODS";if(!S.sh[dn]){S.sh[dn]=mk(0,0);S.names.push(dn);S.sel.push(dn)}
+    const imgs={};for(const k of IK)imgs[k]=(await Promise.all((f[k]||[]).map(getImg))).filter(Boolean);
+    const o=cur||blank();
+    if(cur&&from!==dn)S.sh[from].rows.splice(S.sh[from].rows.indexOf(cur),1);
+    if(!cur||from!==dn)S.sh[dn].rows.push(o);
+    Object.assign(o,blank(),f.o,imgs,{id,sy:1});FB.sig[id]=rowSig(o,dn);
+  }
+  if(FB.first){const ids=new Set(sn.docs.map(d=>d.id));S.names.forEach(n=>{S.sh[n].rows=S.sh[n].rows.filter(o=>!o.sy||ids.has(o.id))})}
+  FB.r=1;buildList();buildPanel();renderOut();ready();
+}
+async function doMeta(d){
+  if(d.metadata.hasPendingWrites)return;
+  const f=d.exists?d.data():null;
+  if(f&&f.dev!==DEV){
+    const cn=f.names||[],nm=[...cn];S.names.forEach(n=>{if(!nm.includes(n))nm.push(n)});
+    const sl=[...(f.sel||[])];S.sel.forEach(n=>{if(!cn.includes(n)&&!sl.includes(n))sl.push(n)});
+    nm.forEach(n=>{if(!S.sh[n])S.sh[n]=mk(0,0)});S.names=nm;S.sel=sl.filter(n=>S.sh[n]).sort((a,b)=>nm.indexOf(a)-nm.indexOf(b));
+    ["prog","region","by","pos","date","sigOn","sigSz","dtext"].forEach(k=>{if(f[k]!==undefined)S[k]=f[k]});
+    if(f.ac)S.ac=f.ac;if(f.dc)S.dc=f.dc;
+    if(f.sig){const im=await getImg({id:f.sig});if(im)S.sig=im}else if(S.sig&&S.sig.d!==SIG.d)S.sig=SIG;
+    FB.msig=metaJ(metaFull());refreshAll();
+  }
+  FB.m=1;ready();
+}
+function fbOff(quiet){if(FB.u1)FB.u1();if(FB.u2)FB.u2();FB.u1=FB.u2=null;FB.on=false;if(!quiet){try{localStorage.removeItem("acc_fb")}catch(e){}fbSay("Disconnected. Entries stay on this device only.")}}
+async function fbConnect(cfg,ws){
+  fbOff(true);ws=String(ws||"").trim().replace(/[\/\s]+/g,"-");
+  if(!ws){fbSay("Type a workspace code first (any name, the same for every designer).");return}
+  try{
+    fbSay("Connecting…");
+    if(!window.firebase){await loadScript("https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js");await loadScript("https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js")}
+    const app=firebase.apps.length?firebase.app():firebase.initializeApp(cfg),db=firebase.firestore(app);
+    try{db.settings({experimentalAutoDetectLongPolling:true,merge:true})}catch(e){}
+    FB.base=db.collection("reports").doc(ws);FB.on=true;FB.first=true;FB.r=FB.m=0;FB.sig={};FB.msig="";
+    FB.u1=FB.base.collection("rows").onSnapshot(sn=>enq(()=>doRows(sn)),fbErr);
+    FB.u2=FB.base.collection("meta").doc("main").onSnapshot(d=>enq(()=>doMeta(d)),fbErr);
+    try{localStorage.setItem("acc_fb",JSON.stringify({cfg,ws}))}catch(e){}
+    $("wsid").value=ws;fbSay("Connected. Everyone using workspace "+ws+" now shares the same entries.");
+  }catch(e){FB.on=false;fbSay("Could not connect: "+(e.message||e))}
+}
+$("fbOn").onclick=()=>{const c=parseCfg($("fbcfg").value);if(!c){fbSay("Paste the Firebase config from your project settings (it contains apiKey and projectId).");return}fbConnect(c,$("wsid").value)};
+$("fbOff").onclick=()=>fbOff();
+$("fbLink").onclick=async()=>{
+  let c=null;try{c=JSON.parse(localStorage.getItem("acc_fb")||"null")}catch(e){}
+  if(!c){fbSay("Connect first, then copy the designer link.");return}
+  if(location.protocol==="file:"){fbSay("Open this app from its web link (GitHub) first, then copy the designer link there.");return}
+  const link=location.origin+location.pathname+"#fb="+btoa(unescape(encodeURIComponent(JSON.stringify(c))));
+  try{await navigator.clipboard.writeText(link);fbSay("Designer link copied. Send it to the designers: opening it connects them automatically.")}catch(e){prompt("Copy this link and send it to the designers:",link)}
+};
+function bootFB(){
+  let c=null;const m=/[#&]fb=([^&]+)/.exec(location.hash);
+  if(m){try{c=JSON.parse(decodeURIComponent(escape(atob(m[1]))));localStorage.setItem("acc_fb",JSON.stringify(c));history.replaceState(null,"",location.pathname+location.search)}catch(e){c=null}}
+  if(!c){try{c=JSON.parse(localStorage.getItem("acc_fb")||"null")}catch(e){}}
+  if(c&&c.cfg){$("wsid").value=c.ws||"";$("fbcfg").value=JSON.stringify(c.cfg);fbConnect(c.cfg,c.ws)}
+}
+
 /* load an Excel file (saved by this app, or your own accomplishment sheet) */
 async function loadX(buf){
   const wb=new ExcelJS.Workbook();await wb.xlsx.load(buf);
@@ -572,13 +680,14 @@ async function loadX(buf){
   return cnt;
 }
 $("loadL").onclick=()=>$("file").click();
-$("file").onchange=e=>{
-  const f=e.target.files[0];if(!f)return;$("msg").textContent="Reading file… large files can take a minute.";
+$("file").onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  if(FB.on&&allRows().length&&!await ask("Loading this file replaces everyone's entries in the shared database.","Replace")){e.target.value="";return}$("msg").textContent="Reading file… large files can take a minute.";
   const rd=new FileReader();
   rd.onload=async()=>{try{const n=await loadX(rd.result);$("msg").textContent=n+" MSME row(s) loaded, sorted by Area and numbered 1 to "+n+". Keep adding, then save again."}catch(err){$("msg").textContent="Could not read that file. Use an .xlsx with a header row starting with No. and MSME."}e.target.value=""};
   rd.readAsArrayBuffer(f);
 };
 
-(async()=>{const r=await restore();if(r&&r.sh&&r.names&&Array.isArray(r.sel)){S=r;if(S.by==="EDUARDO B. DELENA, JR.")S.by="ROMULO M. TAPEL II"}refreshAll()})();
+(async()=>{const r=await restore();if(r&&r.sh&&r.names&&Array.isArray(r.sel)){S=r;if(S.by==="EDUARDO B. DELENA, JR.")S.by="ROMULO M. TAPEL II"}refreshAll();bootFB()})();
 </script>
 </body></html>
