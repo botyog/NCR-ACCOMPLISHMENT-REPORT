@@ -222,7 +222,7 @@ button.danger{background:linear-gradient(#e0665c,#c0392b);color:#fff;font-weight
     <div class="card">
       <div class="bar"><h2 id="pvt">Preview · one list, sorted by No.</h2>
         <select id="sortby" title="Sort the preview and the Excel file"><option value="no">Sort: By No.</option><option value="alpha">Sort: Alphabetical (MSME)</option><option value="area">Sort: By Area</option><option value="designer">Sort: By Designer</option></select>
-        <select id="zoom" title="Zoom"><option value="1">100%</option><option value=".75">75%</option><option value=".5" selected>50%</option><option value=".35">35%</option></select></div>
+        <select id="zoom" title="Zoom"><option value="1">100%</option><option value=".75">75%</option><option value=".5">50%</option><option value=".35" selected>35%</option><option value="fit">Fit width</option></select></div>
       <div class="scroll"><div class="paper" id="paper">
         <div id="band"><div id="pProg"></div><div id="pReg"></div><div></div></div>
         <table id="tbl"></table>
@@ -482,7 +482,7 @@ function renderOut(){
 function refreshAll(){csig="";
   ["prog","region","by","pos","date"].forEach(k=>$(k).value=k==="region"?(S[k]||"").toUpperCase():(S[k]||""));$("sigOn").checked=!!S.sigOn;$("sigSz").value=S.sigSz||100;
   const sb=$("sigBox");sb.textContent="";sb.append(imgBox("Signature",S,"sig",false));
-  $("paper").style.zoom=$("zoom").value;$("sortby").value=S.sort||"no";$("dtext").checked=!!S.dtext;buildList();buildPanel();renderOut();
+  applyZoom();$("sortby").value=S.sort||"no";$("dtext").checked=!!S.dtext;buildList();buildPanel();renderOut();
 }
 $("rep").addEventListener("input",()=>{const rg=$("region");if(rg.value!==rg.value.toUpperCase()){const p=rg.selectionStart;rg.value=rg.value.toUpperCase();try{rg.setSelectionRange(p,p)}catch(e){}}["prog","region","by","pos","date"].forEach(k=>S[k]=$(k).value);S.sigOn=$("sigOn").checked;S.sigSz=+$("sigSz").value||100});
 $("rep").addEventListener("change",e=>{const id=e.target.id;if(["prog","region","by","pos"].includes(id)){e.target.value=id==="region"?e.target.value.toUpperCase():tc(e.target.value);S[id]=e.target.value;renderOut();persist()}});
@@ -490,7 +490,8 @@ $("f").addEventListener("input",()=>{renderOut();persist()});
 $("editView").addEventListener("input",()=>{renderOut();persist()});
 $("dtext").onchange=()=>{S.dtext=$("dtext").checked;renderOut();persist()};
 $("sortby").onchange=()=>{S.sort=$("sortby").value;renderOut();persist()};
-$("zoom").onchange=()=>{$("paper").style.zoom=$("zoom").value};
+function applyZoom(){const v=$("zoom").value;let z=v;if(v==="fit"){const w=parseInt($("tbl").style.width)||2333;z=Math.max(.1,Math.min(1,($("paper").parentElement.clientWidth-6)/w))}$("paper").style.zoom=z}
+$("zoom").onchange=applyZoom;window.addEventListener("resize",()=>{if($("zoom").value==="fit")applyZoom()});
 $("addd").onclick=()=>{
   const n=$("newd").value.trim().toUpperCase();if(!n)return;
   if(!S.names.includes(n)){S.names.push(n);S.sh[n]=mk(0,0)}
