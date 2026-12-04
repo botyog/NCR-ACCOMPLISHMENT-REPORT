@@ -178,6 +178,10 @@ button.danger{background:linear-gradient(#e0665c,#c0392b);color:#fff;font-weight
 .noin.cust{color:var(--ink)}
 .noin.dup{outline:2px solid #d33;outline-offset:-1px}
 #fbcfg{width:calc(100% - 10px);margin:5px;font:12px/1.4 ui-monospace,Consolas,monospace;color:var(--ink);background:linear-gradient(var(--f2),var(--f1));border:0;border-radius:18px;padding:10px 14px;box-shadow:0 0 0 3px var(--ring),0 1px 0 4px var(--hi),inset 0 3px 5px rgba(0,0,0,.18);resize:vertical}
+.top>div.ro{flex:0 0 auto;min-width:40px;text-align:center;padding-bottom:12px}
+.ro small{display:block;font-size:11px;color:var(--mute);margin-bottom:2px}
+.ro b{font-size:14px;color:var(--accent)}
+.lk{padding:0 7px;margin:0 0 0 6px;font-size:12px;line-height:20px;border-radius:99px;box-shadow:0 0 0 2px var(--ring),0 1px 0 3px var(--hi);vertical-align:middle}
 </style>
 </head>
 <body>
@@ -211,6 +215,7 @@ button.danger{background:linear-gradient(#e0665c,#c0392b);color:#fff;font-weight
       <div class="btns">
         <button class="primary" id="saveL" type="button">Save as Excel</button>
         <button id="loadL" type="button">Load Excel file</button>
+        <button id="mergeL" type="button">Merge Excel file</button>
         <button id="clear" type="button">Clear all</button>
         <input type="file" id="file" accept=".xlsx" hidden>
       </div>
@@ -387,6 +392,30 @@ function imgBox(lbl,o,k,multi,ht){
   z.append(hint,g);w.append(z,fi);draw();return w;
 }
 ["dragover","drop"].forEach(t=>window.addEventListener(t,e=>e.preventDefault()));
+/* password lock for the No. and Area fields (shared through the database so every device is locked) */
+let UNLOCKED=false;
+const hashPw=async p=>{try{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("acc|"+p));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}catch(e){return"h"+h53("acc|"+p)}};
+const askPw=(msg,yes,create,check)=>new Promise(res=>{
+  const ov=el("div",null,"ov"),bx=el("div",null,"ovb"),bt=el("div",null,"btns"),no=el("button","Cancel"),ok=el("button",yes||"OK","primary"),err=el("p","","hint");
+  const i1=document.createElement("input"),i2=document.createElement("input");i1.type=i2.type="password";i1.placeholder=create?"New password":"Password";i2.placeholder="Type it again";i1.autocomplete=i2.autocomplete="off";
+  no.type=ok.type="button";err.style.color="#c0392b";
+  const done=v=>{document.removeEventListener("keydown",kd);ov.remove();res(v)},kd=e=>{if(e.key==="Escape")done(null)};
+  const go=async()=>{const p=i1.value,e=create?(p.length<4?"Use at least 4 characters.":p!==i2.value?"The two passwords don't match.":""):(check?await check(p):"");if(e){err.textContent=e;return}done(p)};
+  no.onclick=()=>done(null);ok.onclick=go;ov.onclick=e=>{if(e.target===ov)done(null)};
+  [i1,i2].forEach(i=>i.onkeydown=e=>{if(e.key==="Enter")go()});
+  document.addEventListener("keydown",kd);bt.append(no,ok);bx.append(el("p",msg),i1);if(create)bx.append(i2);bx.append(err,bt);ov.append(bx);document.body.append(ov);i1.focus();
+});
+async function unlock(){
+  if(!S.pw){const p=await askPw("No password yet. Create one to protect the No. and Area fields. Only people who know it can change them.","Create",true);if(!p)return false;S.pw=await hashPw(p);UNLOCKED=true;persist();return true}
+  const p=await askPw("Enter the password to edit No. and Area.","Unlock",false,async v=>(await hashPw(v))===S.pw?"":"Wrong password.");
+  if(p===null)return false;UNLOCKED=true;return true;
+}
+async function changePw(){if(!UNLOCKED&&!await unlock())return;const p=await askPw("Choose a new password.","Save",true);if(!p)return;S.pw=await hashPw(p);persist();refreshLocks();$("msg").textContent="Password changed."}
+function refreshLocks(){
+  document.querySelectorAll("#editView .lk").forEach(b=>{b.textContent=UNLOCKED?"🔓":"🔒";b.title=UNLOCKED?"Unlocked. Click to lock again.":"Locked. Click to unlock with the password."});
+  document.querySelectorAll("#editView .noin,#editView .fa input").forEach(i=>{i.readOnly=!UNLOCKED;i.style.opacity=UNLOCKED?1:.6});
+}
+function lockBtn(){const b=el("button","🔒","lk");b.type="button";b.onclick=async()=>{if(UNLOCKED)UNLOCKED=false;else if(!await unlock())return;refreshLocks()};return b}
 function noField(o){
   const w=el("div",null,"nw");w.append(el("label","No."));
   const i=document.createElement("input");i.type="number";i.min=1;i.step=1;i.className="noin";i._o=o;i.autocomplete="off";
@@ -403,12 +432,14 @@ function buildList(){
   $("dsum").textContent=S.sel.length?S.sel.join(", "):"Select designers";
 }
 function renameD(a,b){S.dc=S.dc||{};if(S.dc[dkey(a)]){S.dc[dkey(b)]=S.dc[dkey(a)];delete S.dc[dkey(a)]}const i=S.names.indexOf(a);S.names[i]=b;S.sel=S.sel.map(x=>x===a?b:x);S.sh[b]=S.sh[a];delete S.sh[a];if(S.cur===a)S.cur=b;buildList();buildPanel();renderOut();persist();$("msg").textContent="Renamed "+a+" to "+b+"."}
+function roBox(l,v){const d=el("div",null,"ro");d.append(el("small",l),el("b",String(v)));return d}
 function buildPanel(focus){
   const p=$("dpanel");p.textContent="";
   if(!S.sel.includes(S.cur))S.cur=S.sel[0];
   const tabs=el("div",null,"tabs");
   S.sel.forEach(n=>{const b=el("button",n+" ("+S.sh[n].rows.length+")","tab"+(n===S.cur?" on":""));b.type="button";b.onclick=()=>{S.cur=n;buildPanel()};tabs.append(b)});
   p.append(tabs);
+  const nums=new Map(allRows().map(r=>[r.o,r.no]));
   (S.sel.includes(S.cur)?[S.cur]:[]).forEach(nm=>{
     const sh=S.sh[nm],box=el("div",null,"dz"),h=el("div",null,"dz-h"),rn=document.createElement("input");
     rn.value=nm;rn.title="Designer name (edit to rename)";rn.autocomplete="off";
@@ -419,7 +450,7 @@ function buildPanel(focus){
       const cc=el("div",null,"cc"),top=el("div",null,"top");
       const ed=el("button","Edit");ed.type="button";ed.onclick=()=>openEdit(nm,i);
       const x=el("button","×");x.type="button";x.title="Remove MSME";x.onclick=async()=>{if(!await ask("Remove "+(o.m.trim()||"this MSME")+" and all its images?","Remove"))return;sh.rows.splice(i,1);buildPanel();renderOut();persist()};
-      top.append(noField(o),field("MSME",o,"m"),ed,x);cc.append(top);box.append(cc);
+      top.append(roBox("No.",nums.get(o)||"–"),roBox("Area",(o.a||"").trim()||"–"),field("MSME",o,"m"),ed,x);cc.append(top);box.append(cc);
     });
     p.append(box);
     box.querySelectorAll(".top input").forEach(fitIn);
@@ -438,10 +469,11 @@ function openEdit(nm,i){
   v.append(lb,imgBox("Logo",o,"lg",true),field("Acceptance form",o,"ac",ACC),field("# of designs given",o,"dg"));
   const dl=el("datalist");dl.id="rms";REMS.forEach(r=>{const op=document.createElement("option");op.value=tc(r);dl.append(op)});
   v.append(field("Remarks",o,"rm",null,"rms"),dl);
-  const bt=el("div",null,"btns"),done=el("button","Done","primary"),clr=el("button","Clear");done.type=clr.type="button";done.onclick=closeEdit;clr.title="Clear everything entered for this MSME";clr.onclick=async()=>{if(!await ask("Clear all details and images for "+(o.m.trim()||"this MSME")+"?","Clear"))return;Object.assign(o,blank());openEdit(nm,i);renderOut();persist();$("msg").textContent="MSME cleared."};bt.append(done,clr);v.append(bt);
+  const bt=el("div",null,"btns"),done=el("button","Done","primary"),clr=el("button","Clear");done.type=clr.type="button";done.onclick=closeEdit;clr.title="Clear everything entered for this MSME";clr.onclick=async()=>{if(!await ask("Clear all details and images for "+(o.m.trim()||"this MSME")+"?","Clear"))return;const kp=UNLOCKED?{}:{a:o.a,no:o.no};Object.assign(o,blank(),kp);if(kp.no===undefined)delete o.no;openEdit(nm,i);renderOut();persist();$("msg").textContent="MSME cleared."};const chg=el("button","Password");chg.type="button";chg.title="Change the password for No. and Area";chg.onclick=changePw;bt.append(done,clr,chg);v.append(bt);
   $("f").hidden=true;v.hidden=false;document.querySelector(".left").scrollTop=0;v.querySelectorAll(".fa input").forEach(x=>{x.onfocus=()=>x.select();x.onmouseup=e=>e.preventDefault()});v.querySelectorAll(".fm input,.fa input,.noin").forEach(x=>{fitIn(x);["input","change"].forEach(ev=>x.addEventListener(ev,()=>fitIn(x)))});
+  v.querySelectorAll(".nw label,.fa label").forEach(l=>l.append(lockBtn()));refreshLocks();
 }
-function closeEdit(){$("editView").hidden=true;$("f").hidden=false;$("lh").textContent="Input";buildPanel();renderOut();persist();document.querySelector(".left").scrollTop=0}
+function closeEdit(){UNLOCKED=false;$("editView").hidden=true;$("f").hidden=false;$("lh").textContent="Input";buildPanel();renderOut();persist();document.querySelector(".left").scrollTop=0}
 
 /* preview */
 function imgCell(g,h){
@@ -497,7 +529,7 @@ $("addd").onclick=()=>{
   if(!S.names.includes(n)){S.names.push(n);S.sh[n]=mk(0,0)}
   if(!S.sel.includes(n))S.sel.push(n);S.cur=n;$("newd").value="";refreshAll();persist();
 };
-$("clear").onclick=async()=>{if(!await ask("Clear everything on this page? This removes all MSMEs, images and report details."+(FB.on?" Because the shared database is on, this also deletes everyone's entries.":""),"Clear all"))return;S=fresh();refreshAll();persist();$("msg").textContent="Cleared."};
+$("clear").onclick=async()=>{if(!await ask("Clear everything on this page? This removes all MSMEs, images and report details."+(FB.on?" Because the shared database is on, this also deletes everyone's entries.":""),"Clear all"))return;{const pw=S.pw;S=fresh();S.pw=pw}refreshAll();persist();$("msg").textContent="Cleared."};
 
 /* save as Excel: one sheet per designer */
 async function makeXlsx(){
@@ -551,7 +583,7 @@ const fbSay=m=>{$("fbst").textContent=m;$("csum").textContent="Shared database �
 const fbErr=e=>fbSay(e&&e.code==="permission-denied"?"Firestore is blocking access. In Firebase open Firestore Database → Rules, allow read and write, publish, then reload this page.":"Sync problem: "+((e&&e.message)||e));
 const core=o=>{const c={};Object.keys(o).sort().forEach(k=>{if(!IK.includes(k)&&k!=="id"&&k!=="sy"&&o[k]!==undefined)c[k]=o[k]});return c};
 const rowSig=(o,dn)=>JSON.stringify([dn,core(o),IK.map(k=>o[k].map(imId))]);
-const metaObj=()=>({names:S.names,sel:S.sel,prog:S.prog,region:S.region,by:S.by,pos:S.pos,date:S.date,sigOn:!!S.sigOn,sigSz:S.sigSz||100,sig:"",ac:S.ac||{},dc:S.dc||{},dtext:!!S.dtext,dev:DEV,upd:Date.now()});
+const metaObj=()=>({names:S.names,sel:S.sel,prog:S.prog,region:S.region,by:S.by,pos:S.pos,date:S.date,sigOn:!!S.sigOn,sigSz:S.sigSz||100,sig:"",ac:S.ac||{},dc:S.dc||{},dtext:!!S.dtext,pw:S.pw||"",dev:DEV,upd:Date.now()});
 const metaFull=()=>{const m=metaObj();if(S.sig&&S.sig.d!==SIG.d)m.sig=imId(S.sig);return m};
 const metaJ=m=>JSON.stringify({...m,dev:0,upd:0});
 function loadScript(u){return new Promise((res,rej)=>{const s=document.createElement("script");s.src=u;s.onload=res;s.onerror=()=>rej(new Error("Could not load Firebase. Check your internet connection."));document.head.append(s)})}
@@ -604,7 +636,7 @@ async function doMeta(d){
     const sl=[...(f.sel||[])];S.sel.forEach(n=>{if(!cn.includes(n)&&!sl.includes(n))sl.push(n)});
     nm.forEach(n=>{if(!S.sh[n])S.sh[n]=mk(0,0)});S.names=nm;S.sel=sl.filter(n=>S.sh[n]).sort((a,b)=>nm.indexOf(a)-nm.indexOf(b));
     ["prog","region","by","pos","date","sigOn","sigSz","dtext"].forEach(k=>{if(f[k]!==undefined)S[k]=f[k]});
-    if(f.ac)S.ac=f.ac;if(f.dc)S.dc=f.dc;
+    if(f.ac)S.ac=f.ac;if(f.dc)S.dc=f.dc;if(f.pw)S.pw=f.pw;
     if(f.sig){const im=await getImg({id:f.sig});if(im)S.sig=im}else if(S.sig&&S.sig.d!==SIG.d)S.sig=SIG;
     FB.msig=metaJ(metaFull());refreshAll();
   }
@@ -635,15 +667,18 @@ $("fbLink").onclick=async()=>{
   const link=location.origin+location.pathname+"#fb="+btoa(unescape(encodeURIComponent(JSON.stringify(c))));
   try{await navigator.clipboard.writeText(link);fbSay("Designer link copied. Send it to the designers: opening it connects them automatically.")}catch(e){prompt("Copy this link and send it to the designers:",link)}
 };
+/* To make the plain web link connect everyone automatically, replace null below with {cfg:{...your firebaseConfig...},ws:"YOUR-WORKSPACE-CODE"} */
+const FB_DEFAULT=null;
 function bootFB(){
   let c=null;const m=/[#&]fb=([^&]+)/.exec(location.hash);
   if(m){try{c=JSON.parse(decodeURIComponent(escape(atob(m[1]))));localStorage.setItem("acc_fb",JSON.stringify(c));history.replaceState(null,"",location.pathname+location.search)}catch(e){c=null}}
+  if(!c&&FB_DEFAULT&&FB_DEFAULT.cfg)c=FB_DEFAULT;
   if(!c){try{c=JSON.parse(localStorage.getItem("acc_fb")||"null")}catch(e){}}
   if(c&&c.cfg){$("wsid").value=c.ws||"";$("fbcfg").value=JSON.stringify(c.cfg);fbConnect(c.cfg,c.ws)}
 }
 
 /* load an Excel file (saved by this app, or your own accomplishment sheet) */
-async function loadX(buf){
+async function loadX(buf,merge){
   const wb=new ExcelJS.Workbook();await wb.xlsx.load(buf);
   const N=fresh();N.names=[];N.sel=[];N.sh={};N.sig=null;let got=false,cnt=0,seen=0,tx=0;const cache={};const getSh=n=>{if(!N.sh[n]){N.names.push(n);N.sel.push(n);N.sh[n]=mk(0,0)}return N.sh[n]};
   for(const ws of wb.worksheets){
@@ -677,15 +712,21 @@ async function loadX(buf){
     }
   }
   if(!N.sel.length)throw new Error("none");
-  N.sigOn=!!N.sig;if(!N.sig)N.sig=SIG;N.cur=N.sel[0];N.sort=S.sort||"no";N.dtext=!!(tx||S.dtext);S=N;S.sort="area";allRows().forEach((r,i)=>{r.o.no=i+1;r.o.seq=i+1});refreshAll();persist();
+  if(merge){const key=m=>String(m||"").trim().toLowerCase().replace(/\s+/g," "),idx=new Map();S.names.forEach(n=>S.sh[n].rows.forEach(o=>idx.set(key(o.m),o)));let add=0,upd=0;
+    N.names.forEach(dn=>N.sh[dn].rows.forEach(r=>{const ex=idx.get(key(r.m));
+      if(ex){["a","ac","dg","rm","d"].forEach(f=>{if(r[f])ex[f]=r[f]});IK.forEach(f=>{if(r[f].length)ex[f]=r[f]});if(r.nc)ex.nc=true;upd++}
+      else{if(!S.sh[dn]){S.sh[dn]=mk(0,0);S.names.push(dn);S.sel.push(dn)}S.sh[dn].rows.push(r);idx.set(key(r.m),r);add++}}));
+    S.ac=Object.assign(S.ac||{},N.ac);S.dc=Object.assign(S.dc||{},N.dc);if(N.dtext)S.dtext=true;
+    S.sort="area";allRows().forEach((r,i)=>{r.o.no=i+1;r.o.seq=i+1});refreshAll();persist();return{add,upd}}
+  N.sigOn=!!N.sig;if(!N.sig)N.sig=SIG;N.cur=N.sel[0];N.sort=S.sort||"no";N.dtext=!!(tx||S.dtext);N.pw=S.pw;S=N;S.sort="area";allRows().forEach((r,i)=>{r.o.no=i+1;r.o.seq=i+1});refreshAll();persist();
   return cnt;
 }
-$("loadL").onclick=()=>$("file").click();
+let mergeMode=false;$("loadL").onclick=()=>{mergeMode=false;$("file").click()};$("mergeL").onclick=()=>{mergeMode=true;$("file").click()};
 $("file").onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;
-  if(FB.on&&allRows().length&&!await ask("Loading this file replaces everyone's entries in the shared database.","Replace")){e.target.value="";return}$("msg").textContent="Reading file… large files can take a minute.";
+  const f=e.target.files[0];if(!f)return;const mg=mergeMode;mergeMode=false;
+  if(!mg&&FB.on&&allRows().length&&!await ask("Loading this file replaces everyone's entries in the shared database.","Replace")){e.target.value="";return}$("msg").textContent="Reading file… large files can take a minute.";
   const rd=new FileReader();
-  rd.onload=async()=>{try{const n=await loadX(rd.result);$("msg").textContent=n+" MSME row(s) loaded, sorted by Area and numbered 1 to "+n+". Keep adding, then save again."}catch(err){$("msg").textContent="Could not read that file. Use an .xlsx with a header row starting with No. and MSME."}e.target.value=""};
+  rd.onload=async()=>{try{const n=await loadX(rd.result,mg);$("msg").textContent=mg?n.add+" new MSME(s) added and "+n.upd+" updated from the file, sorted by Area.":n+" MSME row(s) loaded, sorted by Area and numbered 1 to "+n+". Keep adding, then save again."}catch(err){$("msg").textContent="Could not read that file. Use an .xlsx with a header row starting with No. and MSME."}e.target.value=""};
   rd.readAsArrayBuffer(f);
 };
 
