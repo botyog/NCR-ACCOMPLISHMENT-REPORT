@@ -108,7 +108,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 #tbl td.sm{font-size:8pt}
 #tbl td.e{padding:30px;color:#777}
 #ft{text-align:center;padding:14px 0 18px;position:relative}
-#ft b{display:flex;align-items:center;justify-content:center}
+#ft b{display:flex;align-items:flex-end;justify-content:center;white-space:nowrap}
 #ft #sg{height:48px;display:flex;align-items:center;justify-content:center}
 #ft #sg img{max-width:90%;max-height:44px}
 #ft #fn{font-weight:700;font-size:14pt;line-height:20px;white-space:nowrap;display:flex;align-items:flex-end;justify-content:center}
@@ -182,6 +182,14 @@ button.danger{background:linear-gradient(#e0665c,#c0392b);color:#fff;font-weight
 .ro small{display:block;font-size:11px;color:var(--mute);margin-bottom:2px}
 .ro b{font-size:14px;color:var(--accent)}
 .lk{padding:0 7px;margin:0 0 0 6px;font-size:12px;line-height:20px;border-radius:99px;box-shadow:0 0 0 2px var(--ring),0 1px 0 3px var(--hi);vertical-align:middle}
+.crow{display:flex;gap:8px;align-items:flex-start}
+.tg{display:flex;align-items:center;gap:8px;margin:5px 4px 0;padding:6px 14px 6px 6px;white-space:nowrap;font-size:13px;border-radius:999px}
+.tg .kn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;font-size:13px;background:linear-gradient(var(--f1),var(--f2));box-shadow:0 0 0 2px var(--ring),0 1px 2px rgba(0,0,0,.3)}
+.tg[aria-checked=true]{background:var(--accent);color:var(--accent-ink)}
+.noin,.fa input{font-weight:700}
+.mrow .fa{flex:0 0 120px;width:120px;min-width:120px}
+.fa input{padding-left:10px;padding-right:10px}
+.rt{font-weight:700;font-size:15px;line-height:1.3;padding:9px 6px;min-height:38px}
 </style>
 </head>
 <body>
@@ -204,7 +212,7 @@ button.danger{background:linear-gradient(#e0665c,#c0392b);color:#fff;font-weight
       <label>Designers (one Excel sheet each)</label>
       <details id="dd" style="margin-top:4px"><summary id="dsum"></summary><div class="ddm" id="dlist"></div></details>
       <div class="add"><input id="newd" placeholder="New designer name" autocomplete="off"><button id="addd" type="button">Add</button></div>
-      <details id="colors"><summary>Colors (Area &amp; Designer)</summary><label class="chk"><input type="checkbox" id="dtext">Color the designer name text instead of its background</label><div class="ddm" id="clist"></div></details>
+      <div class="crow"><details id="colors" style="flex:1;min-width:0"><summary>Colors (Area &amp; Designer)</summary><label class="chk"><input type="checkbox" id="dtext">Color the designer name text instead of its background</label><div class="ddm" id="clist"></div></details><button id="lockSw" class="tg" type="button" role="switch" aria-checked="false" title="No. and Area are locked. Click to unlock with the password."><span class="kn">🔒</span><span>No. / Area</span></button></div>
       <details id="cloud"><summary id="csum">Shared database · off</summary>
         <label for="wsid">Workspace code (same for every designer)</label><input id="wsid" autocomplete="off" placeholder="e.g. NCR-OTOP-2026">
         <label for="fbcfg">Firebase config (paste once)</label><textarea id="fbcfg" rows="5" spellcheck="false" placeholder="Paste the firebaseConfig from Firebase project settings"></textarea>
@@ -215,7 +223,6 @@ button.danger{background:linear-gradient(#e0665c,#c0392b);color:#fff;font-weight
       <div class="btns">
         <button class="primary" id="saveL" type="button">Save as Excel</button>
         <button id="loadL" type="button">Load Excel file</button>
-        <button id="mergeL" type="button">Merge Excel file</button>
         <button id="clear" type="button">Clear all</button>
         <input type="file" id="file" accept=".xlsx" hidden>
       </div>
@@ -227,7 +234,7 @@ button.danger{background:linear-gradient(#e0665c,#c0392b);color:#fff;font-weight
     <div class="card">
       <div class="bar"><h2 id="pvt">Preview · one list, sorted by No.</h2>
         <select id="sortby" title="Sort the preview and the Excel file"><option value="no">Sort: By No.</option><option value="alpha">Sort: Alphabetical (MSME)</option><option value="area">Sort: By Area</option><option value="designer">Sort: By Designer</option></select>
-        <select id="zoom" title="Zoom"><option value="1">100%</option><option value=".75">75%</option><option value=".5">50%</option><option value=".35" selected>35%</option><option value="fit">Fit width</option></select></div>
+        <select id="zoom" title="Zoom"><option value="1">100%</option><option value=".75">75%</option><option value=".5">50%</option><option value=".35">35%</option><option value="fit" selected>Fit width</option></select></div>
       <div class="scroll"><div class="paper" id="paper">
         <div id="band"><div id="pProg"></div><div id="pReg"></div><div></div></div>
         <table id="tbl"></table>
@@ -283,7 +290,7 @@ const mdy=s=>{const m=/^(\d+)-(\d+)-(\d+)/.exec(s||"");return m?m[2]+"/"+m[3]+"/
 const blank=()=>({m:"",a:"",d:"",b:[],af:[],lg:[],nc:false,ac:"",dg:"",rm:""});
 const nextSeq=()=>{let m=0,c=0;Object.values(S.sh).forEach(s=>s.rows.forEach(o=>{c++;if(o.seq>m)m=o.seq}));return Math.max(m,c)+1};
 const mk=(a,d)=>({area:!!a,des:!!d,rows:[]});
-const fresh=()=>({prog:"OTOP 2025",region:"NATIONAL CAPITAL REGION (NCR)",by:"ROMULO M. TAPEL II",pos:"INDUSTRIAL DESIGNER / NCR OTOP 2021 CONSULTANT",date:today(),sig:SIG,sigOn:true,sigSz:100,ac:{},dc:{},names:["DOODS","PAM","ART","ROM"],sel:["DOODS","PAM","ART","ROM"],sort:"no",cur:"DOODS",sh:{DOODS:mk(0,0),PAM:mk(0,0),ART:mk(0,0),ROM:mk(1,1)}});
+const fresh=()=>({prog:"OTOP 2026",region:"NATIONAL CAPITAL REGION (NCRO)",by:"ROMULO M. TAPEL II",pos:"Owner",date:today(),sig:SIG,sigOn:true,sigSz:270,ac:{},dc:{},names:["DOODS","PAM","ART","ROM"],sel:["DOODS","PAM","ART","ROM"],sort:"no",cur:"DOODS",sh:{DOODS:mk(0,0),PAM:mk(0,0),ART:mk(0,0),ROM:mk(1,1)}});
 let S=fresh();
 const hasData=o=>o.m.trim()||o.ac||o.dg.trim()||o.rm.trim()||o.b.length||o.af.length||o.lg.length||o.nc;
 const COLS=["no","m","a","b","af","lg","ac","dg","rm","d"];
@@ -312,8 +319,8 @@ const sigLay=()=>{const d=sigDims(),prep=Math.max(80,(d.h*.45+6)*2),name=Math.ma
 function sigDims(){const W=px(COLW.m),s=(S.sigSz||100)/100;if(!S.sig)return{w:0,h:0};const k=Math.min((W-12)/S.sig.w,56/S.sig.h,1)*s;return{w:S.sig.w*k,h:S.sig.h*k}}
 /* auto-fit: column widths and row heights follow the content (text or images) */
 const IP=6,IG=6;
-const MINW={no:4.3,m:14,a:5,b:16,af:16,lg:16,ac:9,dg:10,rm:14,d:10};
-const MAXW={no:8,m:60,a:60,rm:60,ac:20,dg:30,d:30};
+const MINW={no:4.3,m:6,a:4,b:6,af:6,lg:6,ac:6,dg:6,rm:6,d:6};
+const MAXW={no:12};
 const FNT={m:"bold 13.33px Arial",ac:"16px Arial",lg:"10.67px Arial"},LH={m:17,ac:21,lg:13};
 let _cx;const tw1=(t,f)=>{_cx=_cx||document.createElement("canvas").getContext("2d");_cx.font=f||"13.33px Arial";return _cx.measureText(t).width};
 function nlines(t,wpx,f){
@@ -329,7 +336,7 @@ function nlines(t,wpx,f){
 }
 function rawLay(ims,k){
   const n=ims.length;if(!n)return{it:[],bw:0,bh:0};
-  const c=k==="af"?(n===1?1:2):(n===1?1:n<=4?2:3),g=IG,cc=Math.min(c,n),r=Math.ceil(n/c);
+  const c=(k==="b"||k==="lg")?1:k==="af"?(n===1?1:2):(n===1?1:n<=4?2:3),g=IG,cc=Math.min(c,n),r=Math.ceil(n/c);
   let box=n===1?280:230;
   for(let q=0;q<40;q++){
     const sc=ims.map(im=>{const s=Math.min(box/im.w,box/im.h,1);return{im,w:im.w*s,h:im.h*s}});
@@ -338,7 +345,7 @@ function rawLay(ims,k){
     const bh=rh.reduce((a,b)=>a+b,0)+g*(r-1);
     if(bh<=HMAX-2*IP||q===39){
       const bw=cc*tw+g*(cc-1),it=[];let y=0;
-      for(let i=0;i<r;i++){const row=sc.slice(i*c,i*c+c),rw=row.length*tw+g*(row.length-1),off=(bw-rw)/2;
+      for(let i=0;i<r;i++){const row=sc.slice(i*c,i*c+c),rw=row.length*tw+g*(row.length-1),off=0;
         row.forEach((t,j)=>it.push({im:t.im,x:off+j*(tw+g)+(tw-t.w)/2,y,w:t.w,h:t.h}));y+=rh[i]+g}
       return{it,bw,bh};
     }
@@ -356,7 +363,8 @@ function plan(rows){
     let need=0;
     if(k==="b"||k==="af"||k==="lg"){rows.forEach(r=>{if(r.L[k].it.length)need=Math.max(need,r.L[k].bw+2*IP)})}
     else{rows.forEach(r=>{TXT(r,k,n).split("\n").forEach(l=>{need=Math.max(need,tw1(l,FNT[k])+(k==="a"?16:18))})})}
-    COLW[k]=Math.min(MAXW[k]||999,Math.max(mn,(need-5)/7));
+    if(k==="lg"&&rows.some(r=>r.o.nc))need=Math.max(need,tw1(NOCHG,FNT.lg)/2+24);
+    COLW[k]=Math.min(MAXW[k]||250,Math.max(mn,(need-5)/7));
   });
   rows.forEach(r=>{
     let h=34;const g={};
@@ -412,8 +420,13 @@ async function unlock(){
 }
 async function changePw(){if(!UNLOCKED&&!await unlock())return;const p=await askPw("Choose a new password.","Save",true);if(!p)return;S.pw=await hashPw(p);persist();refreshLocks();$("msg").textContent="Password changed."}
 function refreshLocks(){
+  const sw=$("lockSw");if(sw){sw.setAttribute("aria-checked",UNLOCKED?"false":"true");sw.querySelector(".kn").textContent=UNLOCKED?"🔓":"🔒";sw.title=UNLOCKED?"Lock is OFF: No. and Area can be edited. Click to turn the lock ON.":"Lock is ON: No. and Area cannot be edited. Click to turn it OFF with the password."}
   document.querySelectorAll("#editView .lk").forEach(b=>{b.textContent=UNLOCKED?"🔓":"🔒";b.title=UNLOCKED?"Unlocked. Click to lock again.":"Locked. Click to unlock with the password."});
-  document.querySelectorAll("#editView .noin,#editView .fa input").forEach(i=>{i.readOnly=!UNLOCKED;i.style.opacity=UNLOCKED?1:.6});
+  document.querySelectorAll("#editView .nw,#editView .fa").forEach(w=>{
+    const i=w.querySelector("input");if(!i)return;let s=w.querySelector(".rt");if(!s){s=el("div",null,"rt");w.append(s)}
+    let v=i.value.trim();if(!v&&i._o){const r=allRows().find(x=>x.o===i._o);if(r)v=String(r.no)}
+    s.textContent=v||"–";s.style.display=UNLOCKED?"none":"block";i.style.display=UNLOCKED?"":"none";i.readOnly=false;i.style.opacity=1;
+  });
 }
 function lockBtn(){const b=el("button","🔒","lk");b.type="button";b.onclick=async()=>{if(UNLOCKED)UNLOCKED=false;else if(!await unlock())return;refreshLocks()};return b}
 function noField(o){
@@ -469,11 +482,11 @@ function openEdit(nm,i){
   v.append(lb,imgBox("Logo",o,"lg",true),field("Acceptance form",o,"ac",ACC),field("# of designs given",o,"dg"));
   const dl=el("datalist");dl.id="rms";REMS.forEach(r=>{const op=document.createElement("option");op.value=tc(r);dl.append(op)});
   v.append(field("Remarks",o,"rm",null,"rms"),dl);
-  const bt=el("div",null,"btns"),done=el("button","Done","primary"),clr=el("button","Clear");done.type=clr.type="button";done.onclick=closeEdit;clr.title="Clear everything entered for this MSME";clr.onclick=async()=>{if(!await ask("Clear all details and images for "+(o.m.trim()||"this MSME")+"?","Clear"))return;const kp=UNLOCKED?{}:{a:o.a,no:o.no};Object.assign(o,blank(),kp);if(kp.no===undefined)delete o.no;openEdit(nm,i);renderOut();persist();$("msg").textContent="MSME cleared."};const chg=el("button","Password");chg.type="button";chg.title="Change the password for No. and Area";chg.onclick=changePw;bt.append(done,clr,chg);v.append(bt);
+  const bt=el("div",null,"btns"),done=el("button","Done","primary"),clr=el("button","Clear");done.type=clr.type="button";done.onclick=closeEdit;clr.title="Clear everything entered for this MSME";clr.onclick=async()=>{if(!await ask("Clear all details and images for "+(o.m.trim()||"this MSME")+"?","Clear"))return;const kp=UNLOCKED?{}:{a:o.a,no:o.no};Object.assign(o,blank(),kp);if(kp.no===undefined)delete o.no;openEdit(nm,i);renderOut();persist();$("msg").textContent="MSME cleared."};bt.append(done,clr);v.append(bt);
   $("f").hidden=true;v.hidden=false;document.querySelector(".left").scrollTop=0;v.querySelectorAll(".fa input").forEach(x=>{x.onfocus=()=>x.select();x.onmouseup=e=>e.preventDefault()});v.querySelectorAll(".fm input,.fa input,.noin").forEach(x=>{fitIn(x);["input","change"].forEach(ev=>x.addEventListener(ev,()=>fitIn(x)))});
-  v.querySelectorAll(".nw label,.fa label").forEach(l=>l.append(lockBtn()));refreshLocks();
+  refreshLocks();
 }
-function closeEdit(){UNLOCKED=false;$("editView").hidden=true;$("f").hidden=false;$("lh").textContent="Input";buildPanel();renderOut();persist();document.querySelector(".left").scrollTop=0}
+function closeEdit(){$("editView").hidden=true;$("f").hidden=false;$("lh").textContent="Input";buildPanel();renderOut();persist();document.querySelector(".left").scrollTop=0}
 
 /* preview */
 function imgCell(g,h){
@@ -509,7 +522,7 @@ function renderOut(){
   $("sigPct").textContent=(S.sigSz||100)+"%";const sg=$("sg"),sl=sigLay();sg.textContent="";
   $("fb").style.height=sl.prep+"px";$("fn").style.height=sl.name+"px";
   if(S.sigOn&&S.sig){const i=document.createElement("img");i.src=S.sig.d;i.style.cssText="position:absolute;z-index:2;pointer-events:none;max-width:none;max-height:none;width:"+sl.w+"px;height:"+sl.h+"px;left:"+Math.max(0,(px(COLW.m)-sl.w)/2)+"px;top:"+sl.top+"px";sg.append(i)}
-  $("fn").textContent=S.by;$("fp").textContent=S.pos;{const fdE=$("fd"),cx=document.createElement("canvas").getContext("2d");fdE.textContent="Date accomplished: "+mdy(S.date);cx.font="bold 18.67px "+getComputedStyle($("fn")).fontFamily;fdE.style.paddingLeft=Math.max(0,((($("ft").clientWidth)||px(COLW.m))-cx.measureText(S.by).width)/2)+"px"}buildColors();
+  $("fn").textContent=S.by;$("fp").textContent=S.pos;{const fdE=$("fd"),cx=document.createElement("canvas").getContext("2d");fdE.textContent="Date accomplished: "+mdy(S.date);cx.font="bold 18.67px "+getComputedStyle($("fn")).fontFamily;fdE.style.paddingLeft=Math.max(0,((($("ft").clientWidth)||px(COLW.m))-cx.measureText(S.by).width)/2)+"px"}buildColors();if($("zoom").value==="fit")applyZoom();
 }
 function refreshAll(){csig="";
   ["prog","region","by","pos","date"].forEach(k=>$(k).value=k==="region"?(S[k]||"").toUpperCase():(S[k]||""));$("sigOn").checked=!!S.sigOn;$("sigSz").value=S.sigSz||100;
@@ -523,7 +536,10 @@ $("editView").addEventListener("input",()=>{renderOut();persist()});
 $("dtext").onchange=()=>{S.dtext=$("dtext").checked;renderOut();persist()};
 $("sortby").onchange=()=>{S.sort=$("sortby").value;renderOut();persist()};
 function applyZoom(){const v=$("zoom").value;let z=v;if(v==="fit"){const w=parseInt($("tbl").style.width)||2333;z=Math.max(.1,Math.min(1,($("paper").parentElement.clientWidth-6)/w))}$("paper").style.zoom=z}
-$("zoom").onchange=applyZoom;window.addEventListener("resize",()=>{if($("zoom").value==="fit")applyZoom()});
+$("zoom").onchange=applyZoom;
+const autoLock=()=>{if(UNLOCKED){UNLOCKED=false;refreshLocks()}};
+document.addEventListener("visibilitychange",()=>{if(document.hidden)autoLock()});window.addEventListener("pagehide",autoLock);
+$("lockSw").onclick=async()=>{if(UNLOCKED)UNLOCKED=false;else if(!await unlock())return;refreshLocks()};window.addEventListener("resize",()=>{if($("zoom").value==="fit")applyZoom()});
 $("addd").onclick=()=>{
   const n=$("newd").value.trim().toUpperCase();if(!n)return;
   if(!S.names.includes(n)){S.names.push(n);S.sh[n]=mk(0,0)}
@@ -553,7 +569,7 @@ async function makeXlsx(){
     });
     ws.addRow([]);
     const fr=(txt,h,font,va,nw,ha,ind)=>{const r=ws.addRow([]);r.height=h;const x=r.getCell(2);x.value=txt;x.font={name:"Arial",...font};x.alignment={horizontal:ha||"center",vertical:va||"middle",wrapText:!nw,indent:ind||0};return r};
-    const sl=sigLay(),pr=fr("PREPARED BY:",sl.prep*.75,{bold:true,size:10});
+    const sl=sigLay(),pr=fr("PREPARED BY:",sl.prep*.75,{bold:true,size:10},"bottom",true);
     fr(S.by,sl.name*.75,{bold:true,size:14},"bottom",true);fr(S.pos,16,{size:10},"top",true);fr("",12,{size:10});{const cv=document.createElement("canvas").getContext("2d");cv.font="bold 18.67px Arial";fr("Date accomplished: "+mdy(S.date),20,{size:10},"middle",true,"left",Math.max(0,Math.round((px(COLW.m)-cv.measureText(S.by).width)/2/9)))}
     if(S.sigOn&&S.sig){const id=wb.addImage({base64:S.sig.d.split(",")[1],extension:S.sig.d.startsWith("data:image/jpeg")?"jpeg":"png"});ws.addImage(id,{tl:{nativeCol:1,nativeColOff:Math.round(Math.max(0,(px(COLW.m)-sl.w)/2)*E),nativeRow:pr.number-1,nativeRowOff:Math.round(sl.top*E)},ext:{width:sl.w,height:sl.h},editAs:"oneCell"})}
   });
@@ -678,6 +694,7 @@ function bootFB(){
 }
 
 /* load an Excel file (saved by this app, or your own accomplishment sheet) */
+function autoNum(){const rs=allRows();let mx=0;rs.forEach(r=>{if(r.o.no>0)mx=Math.max(mx,Math.floor(r.o.no))});rs.forEach(r=>{if(!(r.o.no>0)){r.o.no=++mx;r.o.seq=mx}})}
 async function loadX(buf,merge){
   const wb=new ExcelJS.Workbook();await wb.xlsx.load(buf);
   const N=fresh();N.names=[];N.sel=[];N.sh={};N.sig=null;let got=false,cnt=0,seen=0,tx=0;const cache={};const getSh=n=>{if(!N.sh[n]){N.names.push(n);N.sel.push(n);N.sh[n]=mk(0,0)}return N.sh[n]};
@@ -705,7 +722,7 @@ async function loadX(buf,merge){
         break;
       }
       if(!/^\d+$/.test(T(1)))continue;
-      const o=blank();o.seq=+T(1)||0;if(o.seq>0)o.no=o.seq;["m","a","ac","dg","rm","d"].forEach(k=>{o[k]=T(rev[k])});
+      const o=blank();o.seq=ours?(+T(1)||0):0;if(o.seq>0)o.no=o.seq;["m","a","ac","dg","rm","d"].forEach(k=>{o[k]=T(rev[k])});
       if(/NOT TO CHANGE/i.test(T(rev.lg)))o.nc=true;
       Object.assign(o,byRow[r]||{});["b","af","lg"].forEach(k=>o[k].sort((a,b)=>(a.y||0)-(b.y||0)||(a.x||0)-(b.x||0)));
       ["m","a","dg","rm"].forEach(k=>{o[k]=tc(o[k])});if(hasData(o)){const fc=c=>{const f=c&&row.getCell(c).fill,a=f&&f.fgColor&&f.fgColor.argb;return a&&/^FF[0-9A-F]{6}$/i.test(a)?"#"+a.slice(2).toLowerCase():null},ca=fc(rev.a),ft=c=>{const f=c&&row.getCell(c).font,a=f&&f.color&&f.color.argb;return a&&/^FF[0-9A-F]{6}$/i.test(a)&&!/^FF(000000|FFFFFF)$/i.test(a)?"#"+a.slice(2).toLowerCase():null},cd0=fc(rev.d)||ft(rev.d);if(cd0&&!fc(rev.d))tx=1;let tn=nm;if(ours){tn=(o.d||"").toUpperCase()||"DOODS";o.d=""}if(ca&&akey(o.a))N.ac[akey(o.a)]=ca;if(cd0)N.dc[dkey(o.d||tn)]=cd0;getSh(tn).rows.push(o);cnt++}
@@ -714,22 +731,22 @@ async function loadX(buf,merge){
   if(!N.sel.length)throw new Error("none");
   if(merge){const key=m=>String(m||"").trim().toLowerCase().replace(/\s+/g," "),idx=new Map();S.names.forEach(n=>S.sh[n].rows.forEach(o=>idx.set(key(o.m),o)));let add=0,upd=0;
     N.names.forEach(dn=>N.sh[dn].rows.forEach(r=>{const ex=idx.get(key(r.m));
-      if(ex){["a","ac","dg","rm","d"].forEach(f=>{if(r[f])ex[f]=r[f]});IK.forEach(f=>{if(r[f].length)ex[f]=r[f]});if(r.nc)ex.nc=true;upd++}
-      else{if(!S.sh[dn]){S.sh[dn]=mk(0,0);S.names.push(dn);S.sel.push(dn)}S.sh[dn].rows.push(r);idx.set(key(r.m),r);add++}}));
+      if(ex){["ac","dg","rm","d"].forEach(f=>{if(r[f])ex[f]=r[f]});if(r.a&&!String(ex.a||"").trim())ex.a=r.a;IK.forEach(f=>{if(r[f].length)ex[f]=r[f]});if(r.nc)ex.nc=true;upd++}
+      else{if(!S.sh[dn]){S.sh[dn]=mk(0,0);S.names.push(dn);S.sel.push(dn)}r.no=0;r.seq=0;S.sh[dn].rows.push(r);idx.set(key(r.m),r);add++}}));
     S.ac=Object.assign(S.ac||{},N.ac);S.dc=Object.assign(S.dc||{},N.dc);if(N.dtext)S.dtext=true;
-    S.sort="area";allRows().forEach((r,i)=>{r.o.no=i+1;r.o.seq=i+1});refreshAll();persist();return{add,upd}}
-  N.sigOn=!!N.sig;if(!N.sig)N.sig=SIG;N.cur=N.sel[0];N.sort=S.sort||"no";N.dtext=!!(tx||S.dtext);N.pw=S.pw;S=N;S.sort="area";allRows().forEach((r,i)=>{r.o.no=i+1;r.o.seq=i+1});refreshAll();persist();
+    S.sort="area";autoNum();refreshAll();persist();return{add,upd}}
+  N.sigOn=!!N.sig;if(!N.sig)N.sig=SIG;N.cur=N.sel[0];N.sort=S.sort||"no";N.dtext=!!(tx||S.dtext);N.pw=S.pw;S=N;S.sort="area";autoNum();refreshAll();persist();
   return cnt;
 }
-let mergeMode=false;$("loadL").onclick=()=>{mergeMode=false;$("file").click()};$("mergeL").onclick=()=>{mergeMode=true;$("file").click()};
+$("loadL").onclick=()=>$("file").click();
 $("file").onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;const mg=mergeMode;mergeMode=false;
+  const f=e.target.files[0];if(!f)return;const mg=false;
   if(!mg&&FB.on&&allRows().length&&!await ask("Loading this file replaces everyone's entries in the shared database.","Replace")){e.target.value="";return}$("msg").textContent="Reading file… large files can take a minute.";
   const rd=new FileReader();
-  rd.onload=async()=>{try{const n=await loadX(rd.result,mg);$("msg").textContent=mg?n.add+" new MSME(s) added and "+n.upd+" updated from the file, sorted by Area.":n+" MSME row(s) loaded, sorted by Area and numbered 1 to "+n+". Keep adding, then save again."}catch(err){$("msg").textContent="Could not read that file. Use an .xlsx with a header row starting with No. and MSME."}e.target.value=""};
+  rd.onload=async()=>{try{const n=await loadX(rd.result,mg);$("msg").textContent=mg?n.add+" new MSME(s) added and "+n.upd+" updated from the file, sorted by Area. Your existing numbers and areas were kept.":n+" MSME row(s) loaded and sorted by Area. Numbers already in the file are kept; rows without one get the next free number."}catch(err){$("msg").textContent="Could not read that file. Use an .xlsx with a header row starting with No. and MSME."}e.target.value=""};
   rd.readAsArrayBuffer(f);
 };
 
-(async()=>{const r=await restore();if(r&&r.sh&&r.names&&Array.isArray(r.sel)){S=r;if(S.by==="EDUARDO B. DELENA, JR.")S.by="ROMULO M. TAPEL II"}refreshAll();bootFB()})();
+(async()=>{const r=await restore();if(r&&r.sh&&r.names&&Array.isArray(r.sel)){S=r;if(S.by==="EDUARDO B. DELENA, JR.")S.by="ROMULO M. TAPEL II"}refreshAll();refreshLocks();bootFB()})();
 </script>
 </body></html>
